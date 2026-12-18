@@ -7,18 +7,9 @@ using System.Xml.Linq;
 
 namespace OpusMutatum;
 public static class Tasks {
-    public static void HandleStrings(string[] args) {
-        bool onlyOnChange = false;
-        foreach (var item in args) {
-            switch (item) {
-                case "--onlyOnChange":
-                    onlyOnChange = true;
-                    break;
-                default:
-                    Console.WriteLine($"Invalid Argument '{item}' for 'strings' task.");
-                    break;
-            }
-        }
+    public static void HandleStrings(TaskArgs args) {
+        args.ValidateArgs(["--onlyOnChange"], "strings");
+        bool onlyOnChange = args.ContainsArg("--onlyOnChange");
 
         string stringDumpingDir = Path.Combine(Globals.PathToOutput, StringDumping.PathToStringDumping);
         string stringDumperPath = Path.Combine(stringDumpingDir, "StringDumper_Lightning.exe");
@@ -43,18 +34,9 @@ public static class Tasks {
         Console.WriteLine();
     }
 
-    public static void HandleIntermediarySteps(string[] args) {
-        bool onlyOnChange = false;
-        foreach (var item in args) {
-            switch (item) {
-                case "--onlyOnChange":
-                    onlyOnChange = true;
-                    break;
-                default:
-                    Console.WriteLine($"Invalid Argument '{item}' for 'intermediary' task.");
-                    break;
-            }
-        }
+    public static void HandleIntermediarySteps(TaskArgs args) {
+        args.ValidateArgs(["--onlyOnChange"], "intermediary");
+        bool onlyOnChange = args.ContainsArg("--onlyOnChange");
 
         HandleCoreify(onlyOnChange);
         HandleDependencies();
@@ -126,26 +108,12 @@ public static class Tasks {
         Console.WriteLine();
     }
 
-    public static void HandleMerge(string[] args) {
-        bool onlyOnChange = false;
-        bool asNamed = false;
-        bool mergeXML = false;
-        foreach (var item in args) {
-            switch (item) {
-                case "--onlyOnChange":
-                    onlyOnChange = true;
-                    break;
-                case "--mergeXML":
-                    mergeXML = true;
-                    break;
-                case "--asNamed":
-                    asNamed = true;
-                    break;
-                default:
-                    Console.WriteLine($"Invalid Argument '{item}' for 'merge' task.");
-                    break;
-            }
-        }
+    public static void HandleMerge(TaskArgs args) {
+        args.ValidateArgs(["--onlyOnChange", "--mergeXML", "--asNamed"], "merge");
+        bool onlyOnChange = args.ContainsArg("--onlyOnChange");
+        bool asNamed = args.ContainsArg("--asNamed");
+        bool mergeXML = args.ContainsArg("--mergeXML");
+
         ModLoader.LoadMods(); // TODO: add caching
         Console.WriteLine();
         var dllPaths = ModLoader.DllPaths;
@@ -163,40 +131,13 @@ public static class Tasks {
         Console.WriteLine();
     }
 
-    public static void HandleMergeDev(string[] args) {
-        bool onlyOnChange = false;
-        bool mergeXML = false;
-        bool asId = false;
-        bool asNameOverride = false;
-        string modId = "";
-        string nameOverride = "";
-        foreach (var item in args) {
-            if (asId) {
-                asId = false;
-                modId = item.Trim(['"']);
-            } else if (asNameOverride) {
-                asNameOverride = false;
-                nameOverride = item.Trim(['"']);
-            } else {
-                switch (item) {
-                    case "--onlyOnChange":
-                        onlyOnChange = true;
-                        break;
-                    case "--mergeXML":
-                        mergeXML = true;
-                        break;
-                    case "-id":
-                        asId = true;
-                        break;
-                    case "-nameOverride":
-                        asNameOverride = true;
-                        break;
-                    default:
-                        Console.WriteLine($"Invalid Argument '{item}' for 'devMerge' task.");
-                        break;
-                }
-            }
-        }
+    public static void HandleMergeDev(TaskArgs args) {
+        args.ValidateArgs(["--onlyOnChange", "--mergeXML", "-id", "-nameOverride"], "devMerge");
+        string modId = args.GetArgumentValue("-id");
+        string nameOverride = args.GetArgumentValue("-nameOverride");
+        bool onlyOnChange = args.ContainsArg("--onlyOnChange");
+        bool mergeXML = args.ContainsArg("--mergeXML");
+
         if (modId == "") {
             Console.WriteLine("Mod id has to be specified with -id for the 'devMerge' task.");
             return;
@@ -242,26 +183,14 @@ public static class Tasks {
         Console.WriteLine();
     }
 
-    public static void HandleRun(string[] args) {
-        bool inputArgs = false;
+    public static void HandleRun(TaskArgs args) {
+        args.ValidateArgs(["-args", "--attachDebugger"], "run");
         RunDebugger gameDebugger = new();
-        foreach (var item in args) {
-            if (inputArgs) {
-                inputArgs = false;
-                gameDebugger.runArgs = item.Trim(['"']).Split([' ']);
-            } else {
-                switch (item) {
-                    case "-args":
-                        inputArgs = true;
-                        break;
-                    case "--attachDebugger":
-                        gameDebugger.attachDebugger = true;
-                        break;
-                    default:
-                        Console.WriteLine($"Invalid Argument '{item}' for 'run' task.");
-                        break;
-                }
-            }
+        if (args.ContainsArg("-args")) {
+            gameDebugger.runArgs = args.GetArgumentValue("-args").Split([' ']);
+        }
+        if (args.ContainsArg("--attachDebugger")) {
+            gameDebugger.attachDebugger = true;
         }
 
         string pathToIntermediary = Path.Combine(Globals.PathToOutput, Globals.PathToIntermediaryLightning);
@@ -283,41 +212,19 @@ public static class Tasks {
         AppHosting.RunAssembly(target, gameDebugger.runArgs, debugger: gameDebugger, throwOnInternalError: true);
     }
 
-    public static void HandleCopy(string[] args) {
-        string pathFrom = "";
-        string pathTo = "";
-        bool strict = false;
-        bool asFrom = false, asTo = false, asToMod = false;
-        foreach (var item in args) {
-            if (asFrom) {
-                asFrom = false;
-                pathFrom = item.Trim(['"']);
-            } else if (asTo) {
-                asTo = false;
-                pathTo = item.Trim(['"']);
-            } else if (asToMod) {
-                asToMod = false;
-                pathTo = Path.Combine(Globals.Tasks.ModsDir, item.Trim(['"']));
-            } else {
-                switch (item) {
-                    case "-from":
-                        asFrom = true;
-                        break;
-                    case "-to":
-                        asTo = true;
-                        break;
-                    case "-toMod":
-                        asToMod = true;
-                        break;
-                    case "--strict":
-                        strict = true;
-                        break;
-                    default:
-                        Console.WriteLine($"Invalid Argument '{item}' for 'copy' task.");
-                        break;
-                }
+    public static void HandleCopy(TaskArgs args) {
+        args.ValidateArgs(["-from", "-to", "-toMod", "--strict"], "copy");
+
+        string pathTo = args.GetArgumentValue("-to");
+        if (args.ContainsArg("-toMod")) {
+            if (args.ContainsArg("-to")) {
+                Console.WriteLine("The argument '-toMod' overwrites the argument '-to' in 'copy' task");
             }
+            pathTo = Path.Combine(Globals.Tasks.ModsDir, args.GetArgumentValue("-toMod"));
         }
+        string pathFrom = args.GetArgumentValue("-from");
+        bool strict = args.ContainsArg("--strict");
+
         if (pathFrom == "" || pathTo == "") {
             Console.WriteLine("Both -to and -from have to be specified for the 'copy' task.");
             return;
@@ -355,24 +262,10 @@ public static class Tasks {
         }
     }
 
-    public static void HandleNewMod(string[] args) {
-        string name = "";
-        bool asName = false;
-        foreach (var item in args) {
-            if (asName) {
-                asName = false;
-                name = item.Trim(['"']);
-            } else {
-                switch (item) {
-                    case "-name":
-                        asName = true;
-                        break;
-                    default:
-                        Console.WriteLine($"Invalid Argument '{item}' for 'newMod' task.");
-                        break;
-                }
-            }
-        }
+    public static void HandleNewMod(TaskArgs args) {
+        args.ValidateArgs(["-name"], "newMod");
+        string name = args.GetArgumentValue("-name");
+
         if (name == "") {
             Console.WriteLine("Mod folder name has to be specified with -name for the 'newMod' task.");
             return;
@@ -384,31 +277,11 @@ public static class Tasks {
         Directory.CreateDirectory(path);
     }
 
-    public static void HandleExport(string[] args) {
-        string name = "";
-        string outputPath = "";
-        bool asName = false, asOutputPath = false;
-        foreach (var item in args) {
-            if (asName) {
-                asName = false;
-                name = item.Trim(['"']);
-            } else if (asOutputPath) {
-                asOutputPath = false;
-                outputPath = item.Trim(['"']);
-            } else {
-                switch (item) {
-                    case "-name":
-                        asName = true;
-                        break;
-                    case "-outputPath":
-                        asOutputPath = true;
-                        break;
-                    default:
-                        Console.WriteLine($"Invalid Argument '{item}' for 'export' task.");
-                        break;
-                }
-            }
-        }
+    public static void HandleExport(TaskArgs args) {
+        args.ValidateArgs(["-name", "-outputPath"], "export");
+        string name = args.GetArgumentValue("-name");
+        string outputPath = args.GetArgumentValue("-outputPath");
+
         if (name == "") {
             Console.WriteLine("Mod folder name has to be specified with -name for the 'export' task.");
             return;

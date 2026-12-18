@@ -170,7 +170,7 @@ public static class OpusMutatum {
             Console.WriteLine();
         } catch (Exception e) {
             string taskText = task.Command.ToString() + " ";
-            foreach (var arg in task.Args) taskText += arg + " ";
+            foreach (var arg in task.Args.RawArgs) taskText += arg + " ";
             if (e is Globals.InternalProcessError) throw new Globals.InternalProcessError("Error executing task '" + taskText.Trim() + "':", e);
             throw new Exception("Error executing task '" + taskText.Trim() + "':", e);
         }

@@ -28,8 +28,9 @@ public static class OpusMutatum {
 
             HandleSetup();
 
+            TaskContext context = new TaskContext();
             foreach (var task in Globals.Tasks.Tasks) {
-                RunTask(task);
+                RunTask(task, context);
             }
             System.Threading.Tasks.Task.WaitAll(Globals.ConcurrentTasks);
             Console.WriteLine("Done.");
@@ -137,9 +138,12 @@ public static class OpusMutatum {
         Remapping.LoadMappingsPaths(extraIntermediaryMappingPaths, extraNamedMappingPaths);
     }
 
-    private static void RunTask(Task task) {
+    private static void RunTask(Task task, TaskContext context) {
         try {
             switch (task.Command) {
+                case Command.SetVar:
+                    Tasks.HandleSetVar(task.Args, context);
+                    break;
                 case Command.Strings:
                     Tasks.HandleStrings(task.Args);
                     break;
@@ -147,22 +151,22 @@ public static class OpusMutatum {
                     Tasks.HandleIntermediarySteps(task.Args);
                     break;
                 case Command.MergeDev:
-                    Tasks.HandleMergeDev(task.Args);
+                    Tasks.HandleMergeDev(task.Args, context);
                     break;
                 case Command.Merge:
                     Tasks.HandleMerge(task.Args);
                     break;
                 case Command.Copy:
-                    Tasks.HandleCopy(task.Args);
+                    Tasks.HandleCopy(task.Args, context);
                     break;
                 case Command.NewMod:
-                    Tasks.HandleNewMod(task.Args);
+                    Tasks.HandleNewMod(task.Args, context);
                     break;
                 case Command.Export:
-                    Tasks.HandleExport(task.Args);
+                    Tasks.HandleExport(task.Args, context);
                     break;
                 case Command.Run:
-                    Tasks.HandleRun(task.Args);
+                    Tasks.HandleRun(task.Args, context);
                     break;
                 default:
                     break;
@@ -170,7 +174,7 @@ public static class OpusMutatum {
             Console.WriteLine();
         } catch (Exception e) {
             string taskText = task.Command.ToString() + " ";
-            foreach (var arg in task.Args) taskText += arg + " ";
+            foreach (var arg in task.Args.RawArgs) taskText += arg + " ";
             if (e is Globals.InternalProcessError) throw new Globals.InternalProcessError("Error executing task '" + taskText.Trim() + "':", e);
             throw new Exception("Error executing task '" + taskText.Trim() + "':", e);
         }

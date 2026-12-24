@@ -176,9 +176,100 @@ public class MutatumTasks(string tasksFolder) {
     public List<string> DevModIds = [];
 }
 
+/// <summary>
+/// Automates logic for parsing task arguments.
+/// </summary>
+public class TaskArgs {
+    public string[] RawArgs;
+
+    public TaskArgs(string[] rawArgs) {
+        RawArgs = rawArgs;
+    }
+
+    public void ValidateArgs(string[] flags, string taskName) {
+        // Holds the name (including dash) of the previous flag.
+        string lastArgumentName = null;
+        foreach (var item in RawArgs) {
+            if (item.StartsWith("--")) {
+                if (lastArgumentName != null) {
+                    Console.WriteLine($"Missing argument value for flag '{lastArgumentName}' in '{taskName}' task.");
+                    lastArgumentName = null;
+                }
+
+                if (flags.Contains(item)) {
+                    continue;
+                }
+                Console.WriteLine($"Invalid Argument '{item}' for '{taskName}' task.");
+                continue;
+            }
+            if (item.StartsWith("-")) {
+                if (lastArgumentName != null) {
+                    Console.WriteLine($"Missing argument value for flag '{lastArgumentName}' in '{taskName}' task.");
+                    lastArgumentName = null;
+                }
+
+                if (flags.Contains(item)) {
+                    lastArgumentName = item;
+                    continue;
+                }
+                Console.WriteLine($"Invalid Argument '{item}' for '{taskName}' task.");
+                continue;
+            }
+
+            if (lastArgumentName != null) {
+                // This is an arbitrary value following a `-flag` argument marker.
+                lastArgumentName = null;
+                continue;
+            }
+
+            Console.WriteLine($"Unexpected argument '{item}' not following some argument `-flag` for '{taskName}' task.");
+        }
+
+        if (lastArgumentName != null) {
+            // Missing value for this argument.
+            Console.WriteLine($"Missing argument value for argument '{lastArgumentName}' at the end of the arguments for '{taskName}' task.");
+        }
+    }
+
+    /// <summary>
+    /// Gets the value (excluding quotes) of the argument following the provided `"-flag"`.
+    /// Returns `""` if the flag isn't set.
+    /// </summary>
+    public string GetArgumentValue(string flag) {
+        if (flag.StartsWith("--") || !flag.StartsWith("-")) {
+            // Just prevent accidental use of this function on the wrong kind of flag.
+            // Keeps the flag convention consistent.
+            throw new Exception("GetArgumentValue() can only be called with flags that look like `-flag`");
+        }
+
+        bool isNext = false;
+        foreach (var item in RawArgs) {
+            if (isNext) {
+                if (item.StartsWith("-")) {
+                    // If it's followed immediately by another flag, that wasn't an argument.
+                    return "";
+                }
+                return item.Trim(['"']);
+            }
+            if (item == flag) {
+                isNext = true;
+            }
+        }
+
+        return "";
+    }
+
+    public bool ContainsArg(string flag) {
+        if (!flag.StartsWith("-")) {
+            throw new Exception("ContainsArg() can only be called with flags that look like `--flag` or `-flag`");
+        }
+        return RawArgs.Contains(flag);
+    }
+}
+
 public class Task {
     public Command Command;
-    public string[] Args;
+    public TaskArgs Args;
 
     public Task(string line) {
         string[] items = line.Trim().Split(' ');
@@ -204,7 +295,7 @@ public class Task {
             }
             argsList.Add(items[i]);
         }
-        Args = [.. argsList];
+        Args = new TaskArgs([.. argsList]);
     }
 
     private static readonly Dictionary<string, Command> Commands = new() {
